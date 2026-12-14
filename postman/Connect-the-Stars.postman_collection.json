@@ -1,0 +1,51 @@
+{
+  "info": {
+    "name": "Connect the Stars API",
+    "description": "Local API checks and movie import flow. TMDB credentials stay in the Go server environment, not in Postman.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://127.0.0.1:8080" },
+    { "key": "movieId", "value": "299536" },
+    { "key": "movieQuery", "value": "Avengers: Infinity War" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}/api/health", "host": ["{{baseUrl}}"], "path": ["api", "health"] }
+      }
+    },
+    {
+      "name": "Search movies on TMDB",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/movies/search?q={{movieQuery}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "movies", "search"],
+          "query": [{ "key": "q", "value": "{{movieQuery}}" }]
+        }
+      }
+    },
+    {
+      "name": "Import movie and cast",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}/api/admin/movies/{{movieId}}/import", "host": ["{{baseUrl}}"], "path": ["api", "admin", "movies", "{{movieId}}", "import"] }
+      }
+    },
+    {
+      "name": "Get imported movie from Postgres",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}/api/movies/{{movieId}}", "host": ["{{baseUrl}}"], "path": ["api", "movies", "{{movieId}}"] }
+      }
+    }
+  ]
+}
