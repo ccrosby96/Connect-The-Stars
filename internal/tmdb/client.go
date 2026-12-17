@@ -15,9 +15,15 @@ import (
 
 var ErrMissingCredentials = errors.New("TMDB credentials are not configured")
 
+type requestError struct{ cause error }
+
+func (e *requestError) Error() string { return "TMDB network request failed" }
+func (e *requestError) Unwrap() error { return e.cause }
+
 type UpstreamError struct {
 	StatusCode int
 	Message    string
+	RetryAfter time.Duration
 }
 
 func (e *UpstreamError) Error() string {
@@ -65,6 +71,35 @@ func (c *Client) SearchMovies(ctx context.Context, query string) ([]SearchResult
 		return nil, err
 	}
 	return response.Results, nil
+}
+
+type DiscoverMoviePage struct {
+	Page         int             `json:"page"`
+	TotalPages   int             `json:"total_pages"`
+	TotalResults int             `json:"total_results"`
+	Results      []DiscoverMovie `json:"results"`
+}
+
+type DiscoverMovie struct {
+	ID int `json:"id"`
+}
+
+func (c *Client) DiscoverMoviesByDate(ctx context.Context, startDate, endDate string, page int) (DiscoverMoviePage, error) {
+	params := url.Values{
+		"include_adult":            {"false"},
+		"include_video":            {"false"},
+		"language":                 {"en-US"},
+		"page":                     {strconv.Itoa(page)},
+		"primary_release_date.gte": {startDate},
+		"primary_release_date.lte": {endDate},
+		"sort_by":                  {"primary_release_date.asc"},
+		"with_origin_country":      {"US"},
+	}
+	var response DiscoverMoviePage
+	if err := c.get(ctx, "/discover/movie", params, &response); err != nil {
+		return DiscoverMoviePage{}, err
+	}
+	return response, nil
 }
 
 type Movie struct {
@@ -141,7 +176,7 @@ func (c *Client) get(ctx context.Context, path string, params url.Values, dst an
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return fmt.Errorf("request TMDB: %w", err)
+		return &requestError{cause: err}
 	}
 	defer resp.Body.Close()
 
@@ -153,7 +188,15 @@ func (c *Client) get(ctx context.Context, path string, params url.Values, dst an
 		if body.StatusMessage == "" {
 			body.StatusMessage = http.StatusText(resp.StatusCode)
 		}
-		return &UpstreamError{StatusCode: resp.StatusCode, Message: body.StatusMessage}
+		retryAfter := time.Duration(0)
+		if raw := strings.TrimSpace(resp.Header.Get("Retry-After")); raw != "" {
+			if seconds, err := strconv.Atoi(raw); err == nil && seconds >= 0 {
+				retryAfter = time.Duration(seconds) * time.Second
+			} else if at, err := http.ParseTime(raw); err == nil && at.After(time.Now()) {
+				retryAfter = time.Until(at)
+			}
+		}
+		return &UpstreamError{StatusCode: resp.StatusCode, Message: body.StatusMessage, RetryAfter: retryAfter}
 	}
 
 	if err := json.NewDecoder(resp.Body).Decode(dst); err != nil {

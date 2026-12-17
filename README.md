@@ -1,6 +1,6 @@
 # Connect the Stars
 
-A movie-only actor connection game. Find a path between two actors by alternating between actors and feature films, with shortest-path search planned for the backend.
+A movie-only actor connection game. Find a path between two actors by alternating between actors and feature films, with shortest paths calculated from the imported movie credits.
 
 ## Requirements
 
@@ -30,10 +30,10 @@ cp .env.example .env
 set -a
 source .env
 set +a
-go run ./cmd/server
+go run ./cmd/server/main.go
 ```
 
-Keep the credential server-side and out of Postman and frontend variables. The Go API binds to `127.0.0.1` for local development.
+Keep the credential server-side and out of Postman and frontend variables. The Go API binds to `127.0.0.1` for local development. Run the explicit `main.go` entry point; `cmd/server/test-main.go` is a separate local scratch file.
 
 The API exposes:
 
@@ -41,6 +41,12 @@ The API exposes:
 - `GET /api/movies/search?q=...` — searches TMDB without writing to the database.
 - `POST /api/admin/movies/{tmdbID}/import` — fetches a movie and credits, then transactionally upserts the movie, its cast actors, and cast links.
 - `GET /api/movies/{tmdbID}` — reads the imported movie and cast from Postgres.
+- `GET /api/actors/search?q=...` — searches actors already present in imported credits.
+- `GET /shortest-path?from={actorID}&to={actorID}` — returns one shortest alternating actor/movie path within imported data. The same handler is available at `/api/shortest-path` and `/api/paths/shortest`. IDs are TMDB actor IDs.
+
+The response includes `start_actor`, `end_actor`, `movie_hops`, and `connections`. Each connection contains `from_actor`, `movie`, and `to_actor`. The `from_character_name` and `to_character_name` fields identify each actor's role in that movie and are omitted when no character name is stored. Invalid IDs return 400. Missing actors or disconnected actors return 404. Search times out after 15 seconds.
+
+Actors also include a `profile_url` (TMDB `w185`) and movies a `poster_url` (TMDB `w500`) when an image path is available. The original `profile_path` and `poster_path` fields remain available for other sizes. URLs are generated in the response and are not stored in Postgres.
 
 For example, after the server is running:
 
@@ -48,11 +54,35 @@ For example, after the server is running:
 curl "http://127.0.0.1:8080/api/movies/search?q=Avengers%3A%20Infinity%20War"
 curl -X POST "http://127.0.0.1:8080/api/admin/movies/299536/import"
 curl "http://127.0.0.1:8080/api/movies/299536"
+curl "http://127.0.0.1:8080/shortest-path?from=3223&to=91606"
 ```
 
 The import route is intended for local development; add authentication before exposing it on a network.
 
-To try these requests in Postman, import `postman/Connect-the-Stars.postman_collection.json`. Run Health, then Search, Import, and Get. The collection uses a sample movie ID and contains no TMDB credential.
+## Bulk movie import
+
+The importer discovers US-origin movies by primary release date, adds their TMDB IDs to `movie_import_queue`, then fetches each movie with its credits and upserts it into Postgres. It uses one worker and a shared request limiter for discovery and detail calls. The default is 3 TMDB requests per second (configurable up to 10), with backoff for rate limits and transient failures. Queue entries make runs resumable; already queued IDs are not duplicated.
+
+Source `.env` in the shell, then run a small pilot first:
+
+```sh
+set -a
+source .env
+set +a
+go run ./cmd/importer -from-year 2020 -to-year 2020 -max-movies 25
+```
+
+Useful options:
+
+- `-from-year` and `-to-year` choose the inclusive date range (defaults to the last 100 years through the current year).
+- `-rps` sets the request rate (default `3`, maximum `10`).
+- `-max-movies` limits newly queued IDs and detail imports for that run; `0` means unlimited.
+- `-discover-only` only queues IDs, without fetching details.
+- `-skip-discovery` processes the existing queue without requesting discover pages.
+
+For example, to discover and queue a bounded batch without importing details, use `-discover-only -max-movies 100`. To resume imports already queued, use `-skip-discovery`. Discovery recursively narrows any date range that reaches TMDB's 500-page limit; if even one day exceeds that limit, it stops with an error instead of silently skipping pages.
+
+To try these requests in Postman, import `postman/Connect-the-Stars.postman_collection.json`. Run Health, Search, Import, and Get to check ingestion. Actor search and shortest path use Robert Downey Jr. and Tom Hiddleston from the sample movie. The collection contains no TMDB credential.
 
 In another terminal, start the React app:
 
@@ -64,4 +94,4 @@ npm run dev
 
 Open the Vite URL printed in the terminal. The frontend proxies `/api` requests to `http://127.0.0.1:8080`.
 
-Movie and cast records are populated when a movie is imported. Actor search and shortest-path lookup are planned next.
+Movie and cast records are populated when a movie is imported. Path search uses breadth-first search and reports the shortest route in the movies currently imported. Import more titles to expand the graph.

@@ -5,9 +5,30 @@
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    { "key": "baseUrl", "value": "http://127.0.0.1:8080" },
-    { "key": "movieId", "value": "299536" },
-    { "key": "movieQuery", "value": "Avengers: Infinity War" }
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8080"
+    },
+    {
+      "key": "movieId",
+      "value": "299536"
+    },
+    {
+      "key": "movieQuery",
+      "value": "Avengers: Infinity War"
+    },
+    {
+      "key": "startActorId",
+      "value": "3223"
+    },
+    {
+      "key": "endActorId",
+      "value": "91606"
+    },
+    {
+      "key": "actorQuery",
+      "value": "Robert"
+    }
   ],
   "item": [
     {
@@ -15,7 +36,16 @@
       "request": {
         "method": "GET",
         "header": [],
-        "url": { "raw": "{{baseUrl}}/api/health", "host": ["{{baseUrl}}"], "path": ["api", "health"] }
+        "url": {
+          "raw": "{{baseUrl}}/api/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "health"
+          ]
+        }
       }
     },
     {
@@ -25,9 +55,20 @@
         "header": [],
         "url": {
           "raw": "{{baseUrl}}/api/movies/search?q={{movieQuery}}",
-          "host": ["{{baseUrl}}"],
-          "path": ["api", "movies", "search"],
-          "query": [{ "key": "q", "value": "{{movieQuery}}" }]
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "movies",
+            "search"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "{{movieQuery}}"
+            }
+          ]
         }
       }
     },
@@ -36,7 +77,19 @@
       "request": {
         "method": "POST",
         "header": [],
-        "url": { "raw": "{{baseUrl}}/api/admin/movies/{{movieId}}/import", "host": ["{{baseUrl}}"], "path": ["api", "admin", "movies", "{{movieId}}", "import"] }
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/movies/{{movieId}}/import",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "admin",
+            "movies",
+            "{{movieId}}",
+            "import"
+          ]
+        }
       }
     },
     {
@@ -44,7 +97,67 @@
       "request": {
         "method": "GET",
         "header": [],
-        "url": { "raw": "{{baseUrl}}/api/movies/{{movieId}}", "host": ["{{baseUrl}}"], "path": ["api", "movies", "{{movieId}}"] }
+        "url": {
+          "raw": "{{baseUrl}}/api/movies/{{movieId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "movies",
+            "{{movieId}}"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Search imported actors",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/actors/search?q={{actorQuery}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "actors",
+            "search"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "{{actorQuery}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Find shortest actor path",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/shortest-path?from={{startActorId}}&to={{endActorId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "shortest-path"
+          ],
+          "query": [
+            {
+              "key": "from",
+              "value": "{{startActorId}}"
+            },
+            {
+              "key": "to",
+              "value": "{{endActorId}}"
+            }
+          ]
+        }
       }
     }
   ]

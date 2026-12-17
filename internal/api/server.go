@@ -12,21 +12,33 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ccrosby96/Connect-The-Stars/internal/catalog"
+	"github.com/ccrosby96/Connect-The-Stars/internal/pathfinder"
 	"github.com/ccrosby96/Connect-The-Stars/internal/tmdb"
 )
 
 type Server struct {
-	db   *sql.DB
-	tmdb *tmdb.Client
-	mux  *http.ServeMux
+	db         *sql.DB
+	tmdb       *tmdb.Client
+	pathfinder *pathfinder.Finder
+	mux        *http.ServeMux
 }
 
 func NewServer(db *sql.DB, tmdbClient *tmdb.Client) *Server {
-	s := &Server{db: db, tmdb: tmdbClient, mux: http.NewServeMux()}
+	s := &Server{
+		db:         db,
+		tmdb:       tmdbClient,
+		pathfinder: pathfinder.NewFinder(db),
+		mux:        http.NewServeMux(),
+	}
 	s.mux.HandleFunc("GET /api/health", s.health)
 	s.mux.HandleFunc("GET /api/movies/search", s.searchMovies)
 	s.mux.HandleFunc("GET /api/movies/{movieID}", s.getMovie)
 	s.mux.HandleFunc("POST /api/admin/movies/{movieID}/import", s.importMovie)
+	s.mux.HandleFunc("GET /api/actors/search", s.searchActors)
+	s.mux.HandleFunc("GET /api/paths/shortest", s.shortestPath)
+	s.mux.HandleFunc("GET /api/shortest-path", s.shortestPath)
+	s.mux.HandleFunc("GET /shortest-path", s.shortestPath)
 	return s
 }
 
@@ -159,6 +171,89 @@ func (s *Server) getMovie(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, movie)
 }
 
+func (s *Server) searchActors(w http.ResponseWriter, r *http.Request) {
+	query := strings.TrimSpace(r.URL.Query().Get("q"))
+	if len([]rune(query)) < 2 {
+		writeJSON(w, http.StatusBadRequest, errorResponse{Error: "query parameter q must have at least 2 characters"})
+		return
+	}
+	if len([]rune(query)) > 80 {
+		writeJSON(w, http.StatusBadRequest, errorResponse{Error: "query parameter q must be 80 characters or fewer"})
+		return
+	}
+
+	rows, err := s.db.QueryContext(r.Context(), `
+		SELECT a.tmdb_id, a.name, COALESCE(a.profile_path, ''), COUNT(mc.movie_id)
+		FROM actors a
+		JOIN movie_cast mc ON mc.actor_id = a.tmdb_id
+		WHERE a.name ILIKE '%' || $1 || '%'
+		GROUP BY a.tmdb_id, a.name, a.profile_path, a.popularity
+		ORDER BY a.popularity DESC NULLS LAST, a.name
+		LIMIT 12`, query)
+	if err != nil {
+		log.Printf("search actors: %v", err)
+		writeJSON(w, http.StatusInternalServerError, errorResponse{Error: "could not search actors"})
+		return
+	}
+	defer rows.Close()
+
+	type actorSearchResult struct {
+		ID         int    `json:"id"`
+		Name       string `json:"name"`
+		Profile    string `json:"profile_path,omitempty"`
+		MovieCount int    `json:"movie_count"`
+	}
+	results := make([]actorSearchResult, 0)
+	for rows.Next() {
+		var actor actorSearchResult
+		if err := rows.Scan(&actor.ID, &actor.Name, &actor.Profile, &actor.MovieCount); err != nil {
+			log.Printf("scan actor search result: %v", err)
+			writeJSON(w, http.StatusInternalServerError, errorResponse{Error: "could not search actors"})
+			return
+		}
+		results = append(results, actor)
+	}
+	if err := rows.Err(); err != nil {
+		log.Printf("iterate actor search results: %v", err)
+		writeJSON(w, http.StatusInternalServerError, errorResponse{Error: "could not search actors"})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"results": results})
+}
+
+func (s *Server) shortestPath(w http.ResponseWriter, r *http.Request) {
+	startID, err := parseQueryActorID(r.URL.Query().Get("from"))
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, errorResponse{Error: "query parameter from must be a positive actor ID"})
+		return
+	}
+	endID, err := parseQueryActorID(r.URL.Query().Get("to"))
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, errorResponse{Error: "query parameter to must be a positive actor ID"})
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+	path, err := s.pathfinder.FindShortest(ctx, startID, endID)
+	if err != nil {
+		var actorErr *pathfinder.ActorNotFoundError
+		switch {
+		case errors.As(err, &actorErr):
+			writeJSON(w, http.StatusNotFound, errorResponse{Error: fmt.Sprintf("actor %d is not in the imported movie data", actorErr.ID)})
+		case errors.Is(err, pathfinder.ErrNoPath):
+			writeJSON(w, http.StatusNotFound, errorResponse{Error: "no path exists in the imported movie data"})
+		case errors.Is(err, context.DeadlineExceeded):
+			writeJSON(w, http.StatusGatewayTimeout, errorResponse{Error: "path search took too long"})
+		default:
+			log.Printf("find shortest path from actor %d to %d: %v", startID, endID, err)
+			writeJSON(w, http.StatusInternalServerError, errorResponse{Error: "could not calculate shortest path"})
+		}
+		return
+	}
+	writeJSON(w, http.StatusOK, path)
+}
+
 func (s *Server) importMovie(w http.ResponseWriter, r *http.Request) {
 	movieID, err := parseMovieID(r.PathValue("movieID"))
 	if err != nil {
@@ -182,7 +277,7 @@ func (s *Server) importMovie(w http.ResponseWriter, r *http.Request) {
 
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()
-	castCount, err := s.saveMovie(ctx, movie)
+	castCount, err := catalog.SaveMovie(ctx, s.db, movie)
 	if err != nil {
 		log.Printf("save TMDB movie %d: %v", movieID, err)
 		writeJSON(w, http.StatusInternalServerError, errorResponse{Error: "could not save movie and cast"})
@@ -195,112 +290,6 @@ func (s *Server) importMovie(w http.ResponseWriter, r *http.Request) {
 		"cast_count": castCount,
 		"status":     "imported",
 	})
-}
-
-func (s *Server) saveMovie(ctx context.Context, movie tmdb.Movie) (int, error) {
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return 0, fmt.Errorf("begin transaction: %w", err)
-	}
-	defer tx.Rollback()
-
-	var releaseDate any
-	if movie.ReleaseDate != "" {
-		parsed, err := time.Parse("2006-01-02", movie.ReleaseDate)
-		if err != nil {
-			return 0, fmt.Errorf("parse release date %q: %w", movie.ReleaseDate, err)
-		}
-		releaseDate = parsed
-	}
-
-	_, err = tx.ExecContext(ctx, `
-		INSERT INTO movies (
-			tmdb_id, title, original_title, release_date, original_language,
-			overview, poster_path, popularity, is_adult, last_synced_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())
-		ON CONFLICT (tmdb_id) DO UPDATE SET
-			title = EXCLUDED.title,
-			original_title = EXCLUDED.original_title,
-			release_date = EXCLUDED.release_date,
-			original_language = EXCLUDED.original_language,
-			overview = EXCLUDED.overview,
-			poster_path = EXCLUDED.poster_path,
-			popularity = EXCLUDED.popularity,
-			is_adult = EXCLUDED.is_adult,
-			last_synced_at = NOW()`,
-		movie.ID, movie.Title, movie.OriginalTitle, releaseDate,
-		movie.OriginalLang, movie.Overview, movie.PosterPath,
-		movie.Popularity, movie.Adult,
-	)
-	if err != nil {
-		return 0, fmt.Errorf("upsert movie: %w", err)
-	}
-
-	// Build a unique actor/movie edge, keeping the actor's first-billed role.
-	castByActor := make(map[int]tmdb.CastMember, len(movie.Credits.Cast))
-	for _, member := range movie.Credits.Cast {
-		if member.ID <= 0 || strings.TrimSpace(member.Name) == "" {
-			continue
-		}
-		current, exists := castByActor[member.ID]
-		if !exists || member.Order < current.Order {
-			castByActor[member.ID] = member
-		}
-	}
-
-	if _, err := tx.ExecContext(ctx, `DELETE FROM movie_cast WHERE movie_id = $1`, movie.ID); err != nil {
-		return 0, fmt.Errorf("replace old cast edges: %w", err)
-	}
-
-	for _, member := range castByActor {
-		_, err := tx.ExecContext(ctx, `
-			INSERT INTO actors (
-				tmdb_id, name, original_name, profile_path,
-				known_for_department, popularity, last_synced_at
-			) VALUES ($1, $2, $3, $4, $5, $6, NOW())
-			ON CONFLICT (tmdb_id) DO UPDATE SET
-				name = EXCLUDED.name,
-				original_name = EXCLUDED.original_name,
-				profile_path = EXCLUDED.profile_path,
-				known_for_department = EXCLUDED.known_for_department,
-				popularity = EXCLUDED.popularity,
-				last_synced_at = NOW()`,
-			member.ID, member.Name, member.OriginalName, member.ProfilePath,
-			member.KnownForDepartment, member.Popularity,
-		)
-		if err != nil {
-			return 0, fmt.Errorf("upsert actor %d: %w", member.ID, err)
-		}
-
-		_, err = tx.ExecContext(ctx, `
-			INSERT INTO movie_cast (movie_id, actor_id, cast_order, character_name)
-			VALUES ($1, $2, $3, NULLIF($4, ''))
-			ON CONFLICT (movie_id, actor_id) DO UPDATE SET
-				cast_order = EXCLUDED.cast_order,
-				character_name = EXCLUDED.character_name`,
-			movie.ID, member.ID, member.Order, member.Character,
-		)
-		if err != nil {
-			return 0, fmt.Errorf("upsert cast edge for actor %d: %w", member.ID, err)
-		}
-	}
-
-	_, err = tx.ExecContext(ctx, `
-		INSERT INTO movie_import_queue (movie_id, status, last_error, updated_at)
-		VALUES ($1, 'imported', NULL, NOW())
-		ON CONFLICT (movie_id) DO UPDATE SET
-			status = 'imported',
-			next_attempt_at = NOW(),
-			last_error = NULL,
-			updated_at = NOW()`, movie.ID)
-	if err != nil {
-		return 0, fmt.Errorf("update import queue: %w", err)
-	}
-
-	if err := tx.Commit(); err != nil {
-		return 0, fmt.Errorf("commit import: %w", err)
-	}
-	return len(castByActor), nil
 }
 
 func writeTMDBError(w http.ResponseWriter, err error) {
@@ -333,6 +322,14 @@ func parseMovieID(raw string) (int, error) {
 	id, err := strconv.Atoi(raw)
 	if err != nil || id <= 0 {
 		return 0, fmt.Errorf("invalid movie ID")
+	}
+	return id, nil
+}
+
+func parseQueryActorID(raw string) (int, error) {
+	id, err := strconv.Atoi(raw)
+	if err != nil || id <= 0 {
+		return 0, fmt.Errorf("invalid actor ID")
 	}
 	return id, nil
 }
