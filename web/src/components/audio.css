@@ -1,0 +1,11 @@
+.audio-controls { position: absolute; display: flex; top: 15px; right: 14px; z-index: 5; }
+.playing .audio-controls { right: 202px; }
+.game-screen .audio-controls button { display: grid; place-items: center; padding: 0; width: 38px; height: 38px; }
+.audio-controls svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-linejoin: round; stroke-linecap: round; stroke-width: 1.6; }
+.audio-controls [aria-pressed=false] { opacity: .55; }
+.audio-controls [aria-pressed=true] { color: #ffe6b5; }
+@media (max-width: 680px) {
+  .game-screen.playing nav button { padding-inline: 7px; font-size: 14px; }
+  .playing .audio-controls { right: 151px; }
+  .game-screen .audio-controls button { width: 33px; }
+}

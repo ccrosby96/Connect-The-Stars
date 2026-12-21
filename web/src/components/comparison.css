@@ -1,0 +1,12 @@
+.catalog-board .board .winner { color: #d2efff; }
+.catalog-board .board .winner .portrait { border-color: #bce4ff; box-shadow: 0 0 20px #7bbfff55; }
+.catalog-board .react-flow__edge .react-flow__edge-path { stroke: #bce4ff !important; }
+.comparison-panel { font-size: 14px; color: #ffe6b5; }
+.comparison-panel strong { display: block; margin-bottom: 6px; font-size: clamp(16px, 2vw, 22px); font-weight: 500; color: white; }
+.comparison-panel span { color: #bce4ff; margin-left: 14px; }
+.comparison-panel [role=status] { margin-bottom: 4px; }
+.game-screen .comparison-panel button { padding: 5px 12px; font-size: 13px; border-radius: 18px; border: 1px solid #ffffff38; background: #101319cd; }
+.game-screen .comparison-panel button:focus:not(:focus-visible) { outline: none; }
+.parked-board { visibility: hidden; opacity: 0; pointer-events: none; }
+
+.parked-board .react-flow__node { visibility: hidden !important; pointer-events: none !important; }

@@ -95,3 +95,41 @@ npm run dev
 Open the Vite URL printed in the terminal. The frontend proxies `/api` requests to `http://127.0.0.1:8080`.
 
 Movie and cast records are populated when a movie is imported. Path search uses breadth-first search and reports the shortest route in the movies currently imported. Import more titles to expand the graph.
+
+## Live gameplay API
+
+These stateless routes use TMDB for live data and PostgreSQL for spelling suggestions. They never import data.
+
+| Route | Input |
+| --- | --- |
+| GET /api/game/paths/shortest?from=31&to=500 | Shortest imported route using gameplay role exclusions |
+| GET /api/game/actors/search?q=Mar | Person suggestions for setup |
+| GET /api/game/search?q=Mar | People and movies in TMDB order, excluding TV |
+| POST /api/game/moves/movie | `{"movieId":568,"actorIds":[31,500]}` |
+| POST /api/game/moves/actor | `{"actorId":31,"movieIds":[568]}` |
+
+Search accepts 2–120 characters and returns up to six nodes in `results`.
+Actor nodes have id, type (actor), name and optional profilePath. Movie nodes have
+id, type (movie), title and optional releaseDate and posterPath. Use type and ID
+together for identity. Search tries TMDB first. If no usable suggestions remain and the query has at least three characters, PostgreSQL searches imported names (plus non-adult titles in gameplay). Matches use a transaction-local pg_trgm threshold of 0.4 and rank by similarity, then popularity. TMDB errors are not treated as empty results. Move validation always uses TMDB.
+
+Send all opposite-type board IDs in the JSON body (64 KiB maximum).
+A successful lookup returns the candidate node and every matching cast edge, e.g.
+
+```json
+{"node":{"type":"actor","id":31,"name":"Tom Hanks"},"connections":[{"actorId":31,"movieId":568,"character":"Jim Lovell"}]}
+```
+
+Repeated roles for a pair share one edge. Character labels are joined with " / ".
+Voice roles count. Archive footage and self appearances are excluded by character
+text heuristics. An empty connections array means no match. Only apply a move
+with at least one connection. The client owns board state and duplicate checks.
+Invalid input returns 400, missing TMDB resources 404, upstream failures 502,
+and missing server credentials 503. Errors are not missed guesses.
+
+### Fuzzy search setup
+
+Fresh installs via psql include the indexes automatically. For existing databases run
+`psql -v ON_ERROR_STOP=1 -d connect_the_stars -f db/fuzzy_search.sql` outside a transaction.
+This requires permission to install pg_trgm and builds the indexes concurrently.
+Set TEST_DATABASE_URL to a database with pg_trgm to run the temporary-table integration test with `go test ./internal/api -count=1`.

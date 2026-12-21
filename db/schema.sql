@@ -53,3 +53,5 @@ CREATE TABLE IF NOT EXISTS movie_import_queue (
 CREATE INDEX IF NOT EXISTS movie_import_queue_pending
     ON movie_import_queue (next_attempt_at, movie_id)
     WHERE status IN ('pending', 'failed');
+
+\ir fuzzy_search.sql

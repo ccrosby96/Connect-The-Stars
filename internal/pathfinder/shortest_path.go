@@ -51,11 +51,18 @@ func (e *ActorNotFoundError) Error() string {
 }
 
 type Finder struct {
-	db *sql.DB
+	db      *sql.DB
+	exclude func(string) bool
 }
 
 func NewFinder(db *sql.DB) *Finder {
 	return &Finder{db: db}
+}
+
+// WithExcludedRoles scopes the filter to a single search without mutating the shared finder.
+func (f Finder) WithExcludedRoles(exclude func(string) bool) *Finder {
+	f.exclude = exclude
+	return &f
 }
 
 // FindShortest uses breadth-first search over the actor projection of the
@@ -201,6 +208,9 @@ func (f *Finder) visitNeighbors(ctx context.Context, actorIDs []int, visit func(
 			); err != nil {
 				rows.Close()
 				return fmt.Errorf("scan neighboring actors: %w", err)
+			}
+			if f.exclude != nil && (f.exclude(strings.TrimSpace(connection.FromCharacterName)) || f.exclude(strings.TrimSpace(connection.ToCharacterName))) {
+				continue
 			}
 			if visit(connection) {
 				stopped = true

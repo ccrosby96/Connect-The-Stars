@@ -1,0 +1,63 @@
+.game-screen {
+  position: relative; min-height: max(680px, 100svh); color: #fafbff;
+  font-family: 'DM Sans', sans-serif; text-align: center;
+}
+.game-screen header { position: absolute; top: 8%; width: 100%; }
+.game-screen header svg { width: clamp(100px, 11vw, 165px); filter: drop-shadow(0 0 5px #fff7); }
+.game-screen h1 { margin: 12px 0; font: 400 clamp(38px, 4.5vw, 74px)/1.12 'DM Sans',sans-serif; letter-spacing: -.035em; }
+.game-screen header p { color: #b3b6c0; font-size: clamp(17px,1.5vw,24px); margin: 0; }
+.slots { position: absolute; top: 50%; width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+.slot { display: grid; place-items: center; min-width: 0; height: 0; }
+.slot > * { transform: translateY(-50%); }
+.lookup { width: min(80%, 440px); position: relative; text-align: left; }
+.lookup:focus-within { z-index: 5; }
+.lookup label { position: absolute; bottom: calc(100% + 13px); left: 15px; font-size: 13px; letter-spacing: .19em; text-transform: uppercase; }
+.lookup-field { position: relative; }
+.lookup-field svg { position: absolute; width: 23px; top: 50%; left: 21px; transform: translateY(-50%); stroke: #eef3fa; stroke-width: 1.7; fill: none; pointer-events: none; }
+.lookup input { height: 56px; background: #101319cd; border: 1px solid #ffffff70; border-radius: 40px; padding: 0 22px 0 57px; color: white; font: 400 19px 'DM Sans',sans-serif; }
+.lookup input::placeholder { color: #aeb1ba; }
+.lookup input:focus { border-color: #a2e6ff; box-shadow: 0 0 0 1px #a2e6ff,0 0 20px #9deaff12; }
+.matches { position: absolute; top: calc(100% + 10px); width: 100%; border-radius: 16px; border: 1px solid #ffffff30; overflow: auto; max-height: min(246px, 38svh); background: #101217; box-shadow: 0 14px 32px #0009; }
+.matches > div { display: flex; align-items: center; gap: 13px; padding: 9px 18px; min-height: 55px; font-size: 17px; }
+.matches [role=option] { cursor: pointer; }
+.matches [aria-selected=true] { background: #253847; }
+.portrait { display: inline-grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 50%; overflow: hidden; border: 1px solid #eef5ffbd; background: #192637; font-size: 14px; }
+.portrait.movie { border-radius: 3px; height: 50px; }
+.portrait img { width: 100%; height: 100%; min-height: 0; object-fit: cover; object-position: center 30%; }
+.chosen { position: relative; width: 100%; display: grid; justify-items: center; }
+.chosen .portrait { width: 88px; height: 88px; box-shadow: 0 0 22px #bedaff40; font-size: 24px; }
+.chosen strong { position: absolute; top: calc(100% + 9px); font-size: 19px; font-weight: 500; }
+.game-screen button { cursor: pointer; color: #c7d4e0; background: transparent; border: none; font: inherit; padding: 9px 14px; }
+.chosen button { position: absolute; top: calc(100% + 34px); font-size: 14px; }
+.game-screen button:hover:enabled { color: white; text-decoration: underline; }
+.game-screen .start-round { position: absolute; bottom: 8%; left: 50%; transform: translateX(-50%); border-radius: 32px; padding: 15px 53px; border: 1px solid #bfeaff; background: #223848; font-size: 19px; color: white; white-space: nowrap; }
+.game-screen button:disabled { opacity: .52; cursor: default; }
+.game-screen .start-round:disabled { background: #37383d; border-color: #ffffff40; }
+.playing header { top: 20px; left: 24px; display: flex; align-items: center; width: auto; gap: 12px; }
+.playing header svg { width: 60px; }
+.playing h1 { font-size: 25px; margin: 0; }
+.playing nav { position: absolute; top: 15px; right: 14px; }
+.guess-bar { position: absolute; width: min(90%,650px); bottom: 6%; left: 50%; transform: translateX(-50%); }
+.guess-bar [role=status] { margin-bottom: 12px; }
+.universal { width: 100%; }
+.universal label { clip-path: inset(50%); }
+.universal .matches { top: auto; bottom: calc(100% + 10px); }
+@media (max-width: 680px) {
+  .game-screen { min-height: max(680px,100svh); }
+  .game-screen header { top: 5%; }
+  .game-screen h1 { font-size: 33px; }
+  .slots { top: 37%; grid-template-columns: 1fr; row-gap: max(180px,26svh); }
+  .lookup { width: 88%; }
+  .slot:focus-within { z-index: 3; }
+  .matches { max-height: 195px; }
+  .chosen .portrait { width: 72px; height: 72px; }
+  .playing header { top: 20px; left: 15px; }
+  .playing header svg { width: 45px; }
+  .playing h1 { display: none; }
+  .universal { width: 100%; }
+  .lookup input { font-size: 16px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chosen .portrait, .guess-bar { animation: appear .35s ease-out; }
+  @keyframes appear { from { opacity: 0; } }
+}

@@ -32,10 +32,15 @@ func NewServer(db *sql.DB, tmdbClient *tmdb.Client) *Server {
 		mux:        http.NewServeMux(),
 	}
 	s.mux.HandleFunc("GET /api/health", s.health)
+	s.mux.HandleFunc("GET /api/game/actors/search", s.gameSearch(true))
+	s.mux.HandleFunc("GET /api/game/search", s.gameSearch(false))
+	s.mux.HandleFunc("POST /api/game/moves/movie", s.movieMove)
+	s.mux.HandleFunc("POST /api/game/moves/actor", s.actorMove)
 	s.mux.HandleFunc("GET /api/movies/search", s.searchMovies)
 	s.mux.HandleFunc("GET /api/movies/{movieID}", s.getMovie)
 	s.mux.HandleFunc("POST /api/admin/movies/{movieID}/import", s.importMovie)
 	s.mux.HandleFunc("GET /api/actors/search", s.searchActors)
+	s.mux.HandleFunc("GET /api/game/paths/shortest", s.shortestPath)
 	s.mux.HandleFunc("GET /api/paths/shortest", s.shortestPath)
 	s.mux.HandleFunc("GET /api/shortest-path", s.shortestPath)
 	s.mux.HandleFunc("GET /shortest-path", s.shortestPath)
@@ -235,7 +240,11 @@ func (s *Server) shortestPath(w http.ResponseWriter, r *http.Request) {
 
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()
-	path, err := s.pathfinder.FindShortest(ctx, startID, endID)
+	finder := s.pathfinder
+	if r.URL.Path == "/api/game/paths/shortest" {
+		finder = finder.WithExcludedRoles(excludedRole.MatchString)
+	}
+	path, err := finder.FindShortest(ctx, startID, endID)
 	if err != nil {
 		var actorErr *pathfinder.ActorNotFoundError
 		switch {
@@ -300,7 +309,7 @@ func writeTMDBError(w http.ResponseWriter, err error) {
 	var upstreamErr *tmdb.UpstreamError
 	if errors.As(err, &upstreamErr) {
 		if upstreamErr.StatusCode == http.StatusNotFound {
-			writeJSON(w, http.StatusNotFound, errorResponse{Error: "movie was not found on TMDB"})
+			writeJSON(w, http.StatusNotFound, errorResponse{Error: "resource was not found on TMDB"})
 			return
 		}
 		if upstreamErr.StatusCode == http.StatusTooManyRequests || upstreamErr.StatusCode >= http.StatusInternalServerError {

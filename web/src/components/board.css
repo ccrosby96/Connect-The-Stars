@@ -1,0 +1,68 @@
+.playing { min-height: 0; height: 100dvh; overflow: hidden; }
+.playing header, .playing nav, .guess-bar { z-index: 4; }
+.playing header { pointer-events: none; }
+.board { position: absolute; inset: 0; }
+.board .react-flow { --xy-controls-button-background-color: #0b1019ed; --xy-controls-button-background-color-hover: #1c2839; --xy-controls-button-color: white; --xy-controls-button-border-color: #ffffff24; }
+.board .react-flow__controls { bottom: 23px; border: 1px solid #ffffff38; border-radius: 8px; overflow: hidden; }
+.board .react-flow__controls-button { width: 31px; height: 31px; padding: 7px; }
+.board .react-flow__attribution { background: transparent; color: #808997; }
+.board .reflow { position: absolute; right: 15px; bottom: 146px; width: 33px; height: 33px; padding: 0; border: 1px solid #ffffff38; background: #0b1019ed; border-radius: 8px; font-size: 21px; }
+.star-node { position: relative; line-height: 0; }
+.star-node .portrait { width: 72px; height: 72px; font-size: 18px; line-height: 1; }
+.star-node.origin .portrait { width: 88px; height: 88px; }
+.star-node .portrait.movie { width: 64px; height: 84px; }
+.star-node img { pointer-events: none; }
+.star-node .react-flow__handle { left: 50%; top: 50%; transform: translate(-50%,-50%); opacity: 0; }
+.star-caption { position: absolute; top: calc(100% + 4px); width: max-content; max-width: 150px; padding: 0 4px; background: #030509ed; border-radius: 5px; left: 50%; transform: translateX(-50%); font-size: 15px; line-height: 1.15; text-shadow: 0 1px 4px #000,0 0 6px #000; overflow-wrap: anywhere; }
+.star-caption span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; text-wrap: balance; }
+.star-caption small { display: block; color: #bcc6d7; }
+.board .winner .portrait { border-color: #ffda87; box-shadow: 0 0 20px #ffcb6155; }
+.board .winner { color: #ffe6b5; }
+.board .dim { opacity: .32; }
+.board .react-flow__edge-path { vector-effect: non-scaling-stroke; }
+@media (max-width: 680px) {
+  .star-node.origin .portrait { width: 72px; height: 72px; }
+  .board .react-flow__controls { bottom: 120px; right: 0; margin: 6px; }
+  .board .reflow { right: 6px; bottom: 233px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .star-node { animation: appear .4s ease-out; }
+  .board .react-flow__edge-path { animation: appear .5s ease-out; }
+}
+.board .react-flow { background: transparent; --xy-background-color: transparent; }
+
+.path-light { display: none; }
+.victory { color: #ffe6b5; font-size: clamp(21px, 3vw, 32px); }
+.victory [role=status] { margin: 0; }
+.game-screen .victory button { font-size: 13px; line-height: 1.25; padding: 5px 10px; margin-top: 4px; }
+@media (prefers-reduced-motion: reduce) {
+  .victory button { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .celebrating .path-light { display: inline; }
+  .celebrating .react-flow__edge-path { animation: none; }
+  .celebrating .react-flow__edge:has(.path-light) .react-flow__edge-path { stroke: #b9c9e0 !important; opacity: .6; }
+  .celebrating .path-light path { fill: none; stroke: #ffda87; stroke-width: 2; stroke-dasharray: 1; animation: trace var(--leg) linear both; }
+  .celebrating .path-light .spark { stroke: #fffadc; stroke-linecap: round; stroke-width: 5; stroke-dasharray: .055 1; filter: drop-shadow(0 0 5px #ffc657); animation-name: spark; }
+  .celebrating .board .winner { color: white; }
+  .celebrating .winner .star-node, .celebrating .winner .portrait { animation-delay: inherit; }
+  .celebrating .winner .star-node { animation-name: illuminate; animation-duration: .55s; animation-fill-mode: both; }
+  .celebrating .winner .star-node > div { animation-delay: inherit; }
+  .celebrating .board .winner .portrait { animation-name: light-ring; animation-duration: .65s; animation-fill-mode: both; animation-delay: inherit; }
+  .celebrating .destination .star-node::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #ffe4a7; box-shadow: 0 0 24px #ffd577; opacity: 0; animation: ripple .78s ease-out 2.2s forwards; pointer-events: none; }
+  .celebrating .dim { animation: recede .55s .4s both; }
+  #root:has(.celebrating) .starfield canvas:last-child { animation: shimmer .9s 2.08s both; }
+  .victory { animation: reveal-score .35s ease-out; }
+  @keyframes trace { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  @keyframes spark { from { stroke-dashoffset: .055; } to { stroke-dashoffset: -1; } }
+  @keyframes illuminate { 0% { color: white; } 100% { color: #ffe6b5; } }
+  @keyframes light-ring {
+    0% { border-color: #eef5ffbd; box-shadow: none; }
+    35% { border-color: #fffbea; box-shadow: 0 0 34px 6px #ffc855aa; }
+    100% { border-color: #ffda87; box-shadow: 0 0 20px #ffcb6155; }
+  }
+  @keyframes ripple { from { opacity: .95; transform: scale(1); } to { opacity: 0; transform: scale(2.6); } }
+  @keyframes recede { from { opacity: 1; } to { opacity: .32; } }
+  @keyframes shimmer { 45% { filter: brightness(2.4) drop-shadow(0 0 3px white); } }
+  @keyframes reveal-score { from { opacity: 0; transform: translateY(8px); } }
+}

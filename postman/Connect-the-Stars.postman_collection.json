@@ -28,6 +28,30 @@
     {
       "key": "actorQuery",
       "value": "Robert"
+    },
+    {
+      "key": "gameActorQuery",
+      "value": "Leonardo DiCaprio"
+    },
+    {
+      "key": "gameQuery",
+      "value": "Apollo 13"
+    },
+    {
+      "key": "gameMovieId",
+      "value": "568"
+    },
+    {
+      "key": "gameActorId",
+      "value": "31"
+    },
+    {
+      "key": "boardActorIds",
+      "value": "31, 4724"
+    },
+    {
+      "key": "boardMovieIds",
+      "value": "568, 13"
     }
   ],
   "item": [
@@ -159,6 +183,181 @@
           ]
         }
       }
+    },
+    {
+      "name": "Live gameplay",
+      "description": "Uses TMDB via the Go server. Board variables are comma-separated numeric IDs without brackets. Defaults test Apollo 13 and Tom Hanks.",
+      "item": [
+        {
+          "name": "Search starting actors",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/game/actors/search?q={{gameActorQuery}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "game",
+                "actors",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "{{gameActorQuery}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Search results\", () => pm.expect(data.results).to.be.an(\"array\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search actors and movies",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/game/search?q={{gameQuery}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "game",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "{{gameQuery}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Search results\", () => pm.expect(data.results).to.be.an(\"array\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Validate movie guess",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/game/moves/movie",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "game",
+                "moves",
+                "movie"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"movieId\": {{gameMovieId}},\n  \"actorIds\": [{{boardActorIds}}]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Candidate type\", () => pm.expect(data.node.type).to.eql(\"movie\"));",
+                  "pm.test(\"Connections (empty for a miss)\", () => pm.expect(data.connections).to.be.an(\"array\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Validate actor guess",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/game/moves/actor",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "game",
+                "moves",
+                "actor"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"actorId\": {{gameActorId}},\n  \"movieIds\": [{{boardMovieIds}}]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "pm.test(\"Candidate type\", () => pm.expect(data.node.type).to.eql(\"actor\"));",
+                  "pm.test(\"Connections (empty for a miss)\", () => pm.expect(data.connections).to.be.an(\"array\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }

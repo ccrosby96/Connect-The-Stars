@@ -214,7 +214,6 @@ export default function App() {
 
   return (
     <main className="page-shell">
-      <div className="stars" aria-hidden="true">✦　·　✧　　 ·　✦　　✧</div>
       <section className="card">
         <div className="eyebrow"><span className="status-dot" /> MOVIE CONNECTIONS</div>
         <h1>Connect the <span>Stars</span></h1>

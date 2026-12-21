@@ -1,12 +1,11 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap');
 
-:root { font-family: 'DM Sans', sans-serif; color: #f4f2ed; background: #111522; font-synthesis: none; text-rendering: optimizeLegibility; }
+:root { font-family: 'DM Sans', sans-serif; color: #f4f2ed; background: #030509; font-synthesis: none; text-rendering: optimizeLegibility; }
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; min-height: 100vh; }
-.page-shell { min-height: 100vh; display: grid; place-items: center; padding: 48px 20px; position: relative; overflow: hidden; background: radial-gradient(ellipse at 50% 42%, #202940 0%, #151a29 42%, #10131d 100%); }
-.page-shell::before, .page-shell::after { content: ''; position: absolute; border: 1px solid #a78bfa16; border-radius: 50%; width: 760px; height: 760px; pointer-events: none; }
-.page-shell::after { width: 1020px; height: 1020px; border-color: #a78bfa0c; }
-.stars { position: absolute; top: 10%; left: 15%; color: #f1c97899; letter-spacing: 15px; font-size: 19px; }
+.page-shell { min-height: 100vh; display: grid; place-items: center; padding: 48px 20px; position: relative; overflow: hidden; }
+.starfield { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.starfield canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .card { position: relative; z-index: 1; width: min(100%, 760px); padding: 56px 58px 42px; border: 1px solid #ffffff1b; border-radius: 20px; background: linear-gradient(145deg, #222b3dcc, #171d2dcc); box-shadow: 0 28px 100px #0005, inset 0 1px #ffffff0b; }
 .eyebrow, .actor-label > span, footer, .api-status { font-family: 'DM Mono', monospace; letter-spacing: .13em; font-size: 10px; color: #a4acc0; }
 .eyebrow { display: flex; align-items: center; gap: 9px; color: #c4b5fd; }
@@ -56,4 +55,4 @@ input::placeholder { color: #737c90; }
 footer { position: relative; z-index: 1; display: flex; align-items: center; gap: 13px; margin-top: 30px; color: #8e97ab; font-size: 9px; }
 footer i { width: 5px; height: 5px; border-radius: 50%; background: #a78bfa; }
 .api-status { position: absolute; bottom: 18px; right: 22px; font-size: 9px; letter-spacing: .04em; color: #777f92; }
-@media (max-width: 560px) { .card { padding: 39px 24px 30px; } .form-row { grid-template-columns: 1fr; gap: 14px; margin-top: 30px; } .connector { display: none; } .stars { left: 4%; top: 5%; } footer { gap: 8px; } }
+@media (max-width: 560px) { .card { padding: 39px 24px 30px; } .form-row { grid-template-columns: 1fr; gap: 14px; margin-top: 30px; } .connector { display: none; } footer { gap: 8px; } }
