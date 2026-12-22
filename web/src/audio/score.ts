@@ -1,5 +1,5 @@
 // Shared with the SVG trace and portrait animation.
-export const traversalMs = 1600
+export const traversalMs = 1800
 export const arrivalMs = (index: number, count: number) => 600 + traversalMs * index / (count - 1)
 
 const pentatonic = [0, 2, 4, 7, 9]

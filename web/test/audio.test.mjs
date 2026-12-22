@@ -8,7 +8,7 @@ test('victory notes follow the visual pulse and resolve on C', () => {
     const notes = melody(count)
     assert.equal(notes.length, count)
     assert.equal(notes[0].time, .6)
-    assert.equal(notes.at(-1).time, 2.2)
+    assert.equal(notes.at(-1).time, 2.4)
     assert.ok(notes.every((n,i) => !i || n.hz >= notes[i-1].hz))
     assert.ok([2,4].includes(notes.at(-1).hz / notes[0].hz))
   }
