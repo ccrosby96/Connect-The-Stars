@@ -1,7 +1,7 @@
 import { sounds } from '../audio/sounds'
 import { arrivalMs, traversalMs } from '../audio/score'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
-import { BaseEdge, type EdgeProps, ReactFlow, ReactFlowProvider, Handle, Position, Controls, ControlButton, useNodesState, useReactFlow, type Node, type NodeProps, type Edge, type XYPosition } from '@xyflow/react'
+import { BaseEdge, getStraightPath, type EdgeProps, ReactFlow, ReactFlowProvider, Handle, Position, Controls, ControlButton, useNodesState, useReactFlow, type Node, type NodeProps, type Edge, type XYPosition } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import type { Candidate, Game } from '../game/engine'
 import { Portrait, label } from './Portrait'
@@ -29,9 +29,9 @@ const duration = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 
 
 // Each winning edge is oriented in BFS order, independent of which guess created it.
 function PathEdge({ sourceX, sourceY, targetX, targetY, data, ...props }: EdgeProps) {
-  const path = `M ${sourceX} ${sourceY} L ${targetX} ${targetY}`
+  const [path, labelX, labelY] = getStraightPath({ sourceX, sourceY, targetX, targetY })
   return <>
-    <BaseEdge {...props} path={path} />
+    <BaseEdge {...props} path={path} labelX={labelX} labelY={labelY} />
     <g className="path-light" pointerEvents="none">
       <path d={path} pathLength="1" style={{ animationDelay: String(data?.delay) }} />
       <path className="spark" d={path} pathLength="1" style={{ animationDelay: String(data?.delay) }} />
@@ -180,7 +180,7 @@ function Board({ game, celebrating }: BoardProps) {
   }, [celebrating, fit])
   return <div className="board" ref={host} style={{ '--leg': traversalMs / ((game.result?.path.length ?? 2) - 1) + 'ms' } as React.CSSProperties}>
     <ReactFlow<StarNode> nodes={nodes} edges={edges.map(edge => edge.id === hover ? {
-      ...edge, label: String(edge.data?.role || 'Cast'), labelStyle: { fill: 'white' }, labelBgStyle: { fill: '#101623' },
+      ...edge, label: String(edge.data?.role || 'Cast'), labelStyle: { fill: '#fff', stroke: 'none', fontSize: 13 }, labelBgStyle: { fill: '#101623' },
     } : edge)}
       nodeOrigin={[.5,.5]} edgeTypes={edgeTypes} nodeTypes={nodeTypes} onNodesChange={onNodesChange}
       onNodeDragStop={(_, node) => { positions.current.set(node.id, node.position); pins.current.add(node.id) }}
